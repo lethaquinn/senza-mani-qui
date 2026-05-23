@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.vscode/
+.idea/
+*.mp4
+*.mkv
+*.wav
+*.mp3
