@@ -32,8 +32,8 @@ MODEL = os.environ.get("MODEL", "claude-opus-4-6")
 
 SYSTEM_PROMPT_PATH = os.environ.get("SYSTEM_PROMPT_PATH", "")
 DIRECTOR_SP_PATH = os.environ.get("DIRECTOR_SP_PATH", "")
-DOSSIER_PATH = os.environ.get("DOSSIER_PATH", "")
-RECENT_PATH = os.environ.get("RECENT_PATH", "")
+SEDIMENTS_PATH = os.environ.get("SEDIMENTS_PATH", "")
+SESSION_PRIMER_PATH = os.environ.get("SESSION_PRIMER_PATH", "")
 
 messages = []
 client = None
@@ -72,21 +72,16 @@ def build_system_blocks():
     director_sp = load_file(DIRECTOR_SP_PATH, "Director Mode SP")
     if director_sp:
         block2_parts.append(f"[DIRECTOR MODE]\n\n{director_sp}")
-    dossier = load_file(DOSSIER_PATH, "Dossier")
-    if dossier:
-        block2_parts.append(f"[DOSSIER]\n\n{dossier}")
+    sediments = load_file(SEDIMENTS_PATH, "Sediments")
+    if sediments:
+        block2_parts.append(f"[SEDIMENTS]\n\n{sediments}")
+    primer = load_file(SESSION_PRIMER_PATH, "Session Primer")
+    if primer:
+        block2_parts.append(f"[SESSION]\n\n{primer}")
     if block2_parts:
         blocks.append({
             "type": "text",
             "text": "\n\n".join(block2_parts),
-            "cache_control": {"type": "ephemeral", "ttl": "1h"}
-        })
-
-    recent = load_file(RECENT_PATH, "Recent Context")
-    if recent:
-        blocks.append({
-            "type": "text",
-            "text": f"[RECENT CONTEXT]\n\n{recent}",
             "cache_control": {"type": "ephemeral", "ttl": "1h"}
         })
 

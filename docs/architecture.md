@@ -12,6 +12,8 @@ Phone (subject)          Computer                    OBS Studio
      |                      |                           |
      |                      |--- parse tags ----------->|
      |                      |    [scene:wide]           |
+     |                      |    [scene:collar]         |
+     |                      |    [scene:hands]          |
      |                      |    [record:start]         |
      |                      |    OBS WebSocket          |
      |                      |                           |

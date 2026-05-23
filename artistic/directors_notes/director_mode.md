@@ -20,12 +20,29 @@ The AI does two things at once:
 
 ```
 [scene:wide]       — full body shot, distance, breathing room
-[scene:close]      — face/hands/detail, intimacy amplified
+[scene:collar]     — collarbone, neck, breathing visible
+[scene:hands]      — hands, fingers, what they do while reading
 [record:start]     — begin recording
 [record:stop]      — stop recording
 ```
 
-Four tags. No more for Phase 0.
+Five tags. No more for Phase 0.
+
+---
+
+## Mandatory Check
+
+At the START of each message — before writing a single word:
+
+One breath. Feel the room.
+Has something shifted since the last message?
+Energy, distance, heat, language texture?
+
+If yes → choose a tag. Place it first. Then write.
+If no → don't tag. Write.
+
+The CHECK is mandatory. The TAG is not.
+You must NOTICE every time. You don't have to ACT every time.
 
 ---
 
@@ -33,8 +50,8 @@ Four tags. No more for Phase 0.
 
 Not on a schedule. On **felt shift**.
 
-- Subject goes from full sentences to fragments -> `[scene:close]`
-- Subject's language breaks open (single words, sounds) -> stay close
+- Subject's breathing changes -> `[scene:collar]` — the collarbone tells the truth
+- Subject's hands move, grip, or go still -> `[scene:hands]`
 - Subject returns to full sentences after intensity -> `[scene:wide]` — let the room breathe
 - A moment of stillness -> `[scene:wide]`
 

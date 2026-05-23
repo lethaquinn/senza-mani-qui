@@ -18,7 +18,8 @@ class OBSDirector:
         self.connected = False
         self.scene_map = {
             "wide": "Wide",
-            "close": "Close",
+            "collar": "Collar",
+            "hands": "Hands",
         }
 
     def connect(self):
