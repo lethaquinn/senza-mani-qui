@@ -51,10 +51,19 @@ Phone (subject)          Computer                    OBS Studio
 6. Clean text (tags removed) is sent to phone via SSE
 7. Subject sees only the text. Camera moves invisibly.
 
+## Production Mode
+
+The pipeline supports two modes:
+
+- **With OBS** (`python -m pipeline`): Tags are parsed and executed as live OBS scene switches via WebSocket. Designed for real-time camera control.
+- **Without OBS** (`python -m pipeline --no-obs`): Tags are parsed and logged to CSV with millisecond timestamps, but not executed. The chat interface works identically.
+
+POSSESSION was filmed in `--no-obs` mode. The subject's phone recorded 4K video on a fixed tripod while simultaneously displaying the chat interface. Director tags were logged and used as post-production editing guides — aligned with the subject's body movements to determine cut points.
+
 ## Why This Architecture
 
-The key constraint: **the subject must not see the director tags.** If she sees `[scene:close]` appear on screen, the illusion breaks — she becomes aware of being filmed rather than being present.
+The key constraint: **the subject must not see the director tags.** If she sees `[collarbone]` appear on screen, the illusion breaks — she becomes aware of being filmed rather than being present.
 
 Server-Sent Events (SSE) allow real-time streaming of the AI's response to the phone. The tag parser sits between the API stream and the SSE output, intercepting tags before they reach the subject's screen.
 
-The HTTP server uses Python's stdlib `http.server` — no framework dependencies. The entire pipeline is three files and runs on a single machine connected to OBS.
+The HTTP server uses Python's stdlib `http.server` — no framework dependencies. The entire pipeline is three files and runs on a single machine.

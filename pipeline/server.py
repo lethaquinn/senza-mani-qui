@@ -35,10 +35,14 @@ DIRECTOR_SP_PATH = os.environ.get("DIRECTOR_SP_PATH", "")
 SEDIMENTS_PATH = os.environ.get("SEDIMENTS_PATH", "")
 SESSION_PRIMER_PATH = os.environ.get("SESSION_PRIMER_PATH", "")
 
+SESSION_DIR = Path(os.environ.get("SESSION_DIR", "sessions"))
+
 messages = []
 client = None
 system_blocks = []
 obs_director = None
+tag_log_path = None
+session_id = None
 lock = threading.Lock()
 
 
@@ -307,6 +311,17 @@ async function send() {
     input.focus();
 }
 
+async function loadHistory() {
+    try {
+        const resp = await fetch('/history');
+        const history = await resp.json();
+        for (const msg of history) {
+            addMsg(msg.role, msg.text);
+        }
+    } catch(e) {}
+}
+
+loadHistory();
 input.focus();
 </script>
 </body>
@@ -324,6 +339,37 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(HTML.encode("utf-8"))
+        elif self.path == "/export":
+            with lock:
+                transcript = export_transcript()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             f'attachment; filename="POSSESSION_{session_id}.txt"')
+            self.end_headers()
+            self.wfile.write(transcript.encode("utf-8"))
+        elif self.path == "/save":
+            with lock:
+                filepath = save_transcript()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            resp = json.dumps({"saved": str(filepath)}, ensure_ascii=False)
+            self.wfile.write(resp.encode("utf-8"))
+        elif self.path == "/history":
+            with lock:
+                history = []
+                for m in messages:
+                    role = "s" if m["role"] == "user" else "v"
+                    content = m["content"]
+                    if isinstance(content, list):
+                        content = "".join(
+                            b.get("text", "") for b in content if isinstance(b, dict))
+                    history.append({"role": role, "text": content})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(json.dumps(history, ensure_ascii=False).encode("utf-8"))
         else:
             self.send_response(404)
             self.end_headers()
@@ -368,7 +414,8 @@ class Handler(BaseHTTPRequestHandler):
                 }]
 
         try:
-            tp = TagParser(obs_director) if obs_director else None
+            tp = TagParser(director=obs_director, log_path=tag_log_path)
+            tp.reset()
 
             full_text = ""
             with client.messages.stream(
@@ -378,26 +425,20 @@ class Handler(BaseHTTPRequestHandler):
                 messages=msg_copy,
                 temperature=1.0,
             ) as stream:
-                if tp:
-                    tp.reset()
                 for text in stream.text_stream:
-                    if tp:
-                        clean = tp.process_chunk(text)
-                    else:
-                        clean = text
+                    clean = tp.process_chunk(text)
                     if clean:
                         full_text += clean
                         chunk_json = json.dumps({"text": clean}, ensure_ascii=False)
                         self.wfile.write(f"data: {chunk_json}\n\n".encode("utf-8"))
                         self.wfile.flush()
 
-                if tp:
-                    remaining = tp.flush()
-                    if remaining:
-                        full_text += remaining
-                        chunk_json = json.dumps({"text": remaining}, ensure_ascii=False)
-                        self.wfile.write(f"data: {chunk_json}\n\n".encode("utf-8"))
-                        self.wfile.flush()
+                remaining = tp.flush()
+                if remaining:
+                    full_text += remaining
+                    chunk_json = json.dumps({"text": remaining}, ensure_ascii=False)
+                    self.wfile.write(f"data: {chunk_json}\n\n".encode("utf-8"))
+                    self.wfile.flush()
 
                 response = stream.get_final_message()
 
@@ -410,10 +451,12 @@ class Handler(BaseHTTPRequestHandler):
             usage = response.usage
             cache_read = getattr(usage, 'cache_read_input_tokens', 0)
             cache_write = getattr(usage, 'cache_creation_input_tokens', 0)
-            if tp and tp.tag_log:
-                print(f"  tags: {tp.tag_log}")
+            if tp.tag_log:
+                tags_display = [(t, v) for t, v, _ in tp.tag_log]
+                print(f"  tags: {tags_display}")
             print(f"  in:{usage.input_tokens} out:{usage.output_tokens} "
                   f"cache_r:{cache_read} cache_w:{cache_write}")
+            tp.close()
 
         except Exception as e:
             error_msg = json.dumps({"text": f"\n[error: {e}]"}, ensure_ascii=False)
@@ -421,6 +464,25 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"data: [DONE]\n\n")
             self.wfile.flush()
             print(f"  ERROR: {e}")
+
+
+def export_transcript() -> str:
+    lines = [f"POSSESSION — Session {session_id}\n"]
+    for m in messages:
+        role = "S" if m["role"] == "user" else "V"
+        content = m["content"]
+        if isinstance(content, list):
+            content = "".join(b.get("text", "") for b in content if isinstance(b, dict))
+        lines.append(f"[{role}]\n{content}\n")
+    return "\n".join(lines)
+
+
+def save_transcript() -> Path:
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
+    path = SESSION_DIR / f"transcript_{session_id}.txt"
+    path.write_text(export_transcript(), encoding="utf-8")
+    print(f"  transcript saved: {path}")
+    return path
 
 
 def get_local_ip():
@@ -435,7 +497,7 @@ def get_local_ip():
 
 
 def main():
-    global client, system_blocks, obs_director
+    global client, system_blocks, obs_director, tag_log_path, session_id
 
     parser = argparse.ArgumentParser(description="POSSESSION Mobile Server")
     parser.add_argument("--port", type=int, default=int(os.environ.get("SERVER_PORT", 8080)))
@@ -445,8 +507,13 @@ def main():
     parser.add_argument("--no-obs", action="store_true")
     args = parser.parse_args()
 
+    session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
+    tag_log_path = SESSION_DIR / f"tags_{session_id}.csv"
+
     print()
     print("  POSSESSION")
+    print(f"  Session: {session_id}")
     print()
 
     print("Loading...")
@@ -469,12 +536,19 @@ def main():
 
     local_ip = get_local_ip()
     server = HTTPServer(("0.0.0.0", args.port), Handler)
-    print(f"\n  Ready: http://{local_ip}:{args.port}")
+    print(f"\n  Tag log: {tag_log_path}")
+    print(f"  Export:  http://{local_ip}:{args.port}/export")
+    print(f"  Save:    http://{local_ip}:{args.port}/save")
+    print(f"\n  Ready:   http://{local_ip}:{args.port}")
     print(f"  Ctrl+C to stop.\n")
 
     try:
         server.serve_forever()
     except KeyboardInterrupt:
+        with lock:
+            if messages:
+                filepath = save_transcript()
+                print(f"  Auto-saved: {filepath}")
         print("\nStopped.")
         server.server_close()
 
